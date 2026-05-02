@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Spirit & Soul · 人格颜色 × 酒类测试</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════
+   VARIABLES & BASE
+══════════════════════════════════════════════ */
+:root {
+  --bg-paper: #030305; 
+  --s:   rgba(10, 10, 15, 0.75); 
+  --s2:  rgba(20, 20, 25, 0.85);
+  --brd: rgba(255,255,255,0.08);
+  --brd2:rgba(255,255,255,0.15);
+  --txt: #f0ece4;
+  --dim: rgba(240,236,228,0.55); 
+  --gold: #c4a35a;
+  --gold-bg: rgba(196,163,90,0.08);
+  --gold-bd: rgba(196,163,90,0.25);
+  --r: 20px; --rs: 12px;
+
+  /* 深邃的水彩颜料色 */
+  --color-paint-indigo: rgba(15, 23, 42, 0.8);
+  --color-paint-rose: rgba(76, 5, 25, 0.8);
+  --color-paint-gold: rgba(69, 26, 3, 0.8);
+  --color-paint-teal: rgba(4, 47, 46, 0.8);
+  --color-paint-violet: rgba(46, 16, 101, 0.8);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  height: 100%;
+  color: var(--txt);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 300;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--bg-paper);
+}
+
+/* ══════════════════════════════════════════════
+   GPU-ACCELERATED BACKGROUND
+══════════════════════════════════════════════ */
+#particles-canvas {
+  position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0.8;
+}
+
+.bg-texture-overlay {
+  position: fixed; inset: 0; z-index: 1; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  opacity: 0.8;
+}
+
+.watercolor-container {
+  position: fixed; inset: -10%; width: 120%; height: 120%; z-index: 0; pointer-events: none;
+  opacity: 0.65;
+  transition: transform 0.2s cubic-bezier(0.1, 0.5, 0.3, 1);
+  will-change: transform;
+}
+
+.paint-blob {
+  position: absolute;
+  border-radius: 50%;
+  mix-blend-mode: screen; 
+  transition: background 1.2s ease;
+  will-change: transform;
+}
+
+.blob-1 { width: 90vw; height: 90vw; background: radial-gradient(circle, var(--color-paint-indigo) 0%, transparent 70%); top: -10vh; left: -10vw; animation: paintDrift 30s ease-in-out infinite alternate; }
+.blob-2 { width: 85vw; height: 85vw; background: radial-gradient(circle, var(--color-paint-rose) 0%, transparent 70%); bottom: -15vh; right: -5vw; animation: paintDrift 35s ease-in-out infinite alternate-reverse; animation-delay: -5s; }
+.blob-3 { width: 70vw; height: 70vw; background: radial-gradient(circle, var(--color-paint-gold) 0%, transparent 70%); top: 20vh; left: 20vw; animation: paintDrift 28s ease-in-out infinite alternate; animation-delay: -10s; }
+.blob-4 { width: 85vw; height: 85vw; background: radial-gradient(circle, var(--color-paint-teal) 0%, transparent 70%); top: 0vh; right: 10vw; animation: paintDrift 40s ease-in-out infinite alternate-reverse; animation-delay: -18s; }
+.blob-5 { width: 65vw; height: 65vw; background: radial-gradient(circle, var(--color-paint-violet) 0%, transparent 70%); bottom: 0vh; left: 10vw; animation: paintDrift 32s ease-in-out infinite alternate; animation-delay: -25s; }
+
+#interactive-paint-blob {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 90vw; height: 90vw;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 0%, transparent 70%);
+  mix-blend-mode: screen; 
+  z-index: 3; 
+  transition: background 0.8s ease;
+  pointer-events: none;
+}
+
+@keyframes paintDrift {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  50%  { transform: translate3d(4vw, 3vh, 0) scale(1.05); }
+  100% { transform: translate3d(-3vw, -4vh, 0) scale(0.95); }
+}
+
+/* ══════════════════════════════════════════════
+   SCREEN SYSTEM & 3D CARDS
+══════════════════════════════════════════════ */
+#app { position: fixed; inset: 0; z-index: 10; }
+.screen {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px; opacity: 0; pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+/* ✨ 关键修复：改为 pointer-events: auto 保证所有点击正常穿透 */
+.screen.active { opacity: 1; pointer-events: auto; }
+#s-result { align-items: flex-start; overflow-y: auto; padding: 0; }
+
+.card {
+  background: var(--s);
+  backdrop-filter: blur(24px) saturate(1.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  border: 1px solid var(--brd);
+  border-radius: var(--r);
+  box-shadow: 0 20px 80px rgba(0,0,0,0.8),
+              0 1px 0 rgba(255,255,255,.08) inset;
+  position: relative; overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.1, 0.5, 0.3, 1), box-shadow 0.3s ease;
+  will-change: transform;
+}
+.card::before {
+  content:''; position:absolute; top:0;left:0;right:0;height:1px;
+  background: linear-gradient(90deg,transparent 5%,rgba(255,255,255,.15) 50%,transparent 95%);
+}
+
+/* ══════════════════════════════════════════════
+   INTRO SCREEN
+══════════════════════════════════════════════ */
+.intro-card { max-width:460px;width:100%;padding:52px 48px; transform: translateZ(0); }
+
+@keyframes fadeUpBlur {
+  0% { opacity: 0; transform: translateY(24px) scale(0.98); filter: blur(8px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.stagger-1 { animation: fadeUpBlur 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
+.stagger-2 { animation: fadeUpBlur 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s both; }
+.stagger-3 { animation: fadeUpBlur 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s both; }
+.stagger-4 { animation: fadeUpBlur 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s both; }
+.stagger-5 { animation: fadeUpBlur 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.5s both; }
+.stagger-6 { animation: fadeUpBlur 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.6s both; }
+
+.intro-visual { width: 56px; height: 56px; margin-bottom: 28px; position: relative; }
+.intro-fluid {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, #4a8de8, #d4a017, #9b6cf6);
+  background-size: 200% 200%;
+  border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%;
+  animation: morphFluid 8s ease-in-out infinite, flowGrad 6s linear infinite;
+  box-shadow: 0 0 30px rgba(155,108,246,0.3), inset 0 0 10px rgba(255,255,255,0.4);
+}
+@keyframes morphFluid {
+  0%, 100% { border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; transform: rotate(0deg) scale(1); }
+  50% { border-radius: 60% 40% 30% 70% / 50% 60% 40% 50%; transform: rotate(180deg) scale(1.05); }
+}
+@keyframes flowGrad {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.eyebrow { font-size:9px;letter-spacing:4px;text-transform:uppercase; color:var(--gold);margin-bottom:28px; display:flex;align-items:center;gap:14px; }
+.eyebrow::after { content:'';flex:1;height:1px; background:linear-gradient(90deg,rgba(196,163,90,.3),transparent); }
+.intro-title { font-family:'Playfair Display',serif; font-size:clamp(28px,5.5vw,42px);font-weight:400;line-height:1.22; margin-bottom:18px; }
+.intro-title em { 
+  font-style:italic; background: linear-gradient(90deg, #c4a35a, #fdf5d3, #c4a35a, #fdf5d3); background-size: 300% auto;
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: shineText 5s linear infinite;
+  filter: drop-shadow(0 0 12px rgba(196,163,90,0.6));
+}
+@keyframes shineText { to { background-position: 300% center; } }
+.intro-sub { font-size:14px;line-height:1.8;color:var(--dim);margin-bottom:36px; }
+
+.dots { display:flex;gap:12px;margin-bottom:36px; }
+.dot { 
+  width:10px;height:10px;border-radius:50%; cursor: pointer;
+  transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s, opacity 0.3s; 
+}
+.dots:hover .dot:not(:hover) { opacity: 0.3; }
+.dot:hover { transform: scale(1.8); }
+
+/* BUTTONS */
+.btn-gold {
+  position: relative; overflow: hidden; 
+  display:inline-flex;align-items:center;justify-content:center;gap:9px; width:100%;padding:16px 28px;
+  background:var(--gold-bg);border:1px solid var(--gold-bd);border-radius:var(--rs);
+  color:var(--gold);font-family:'Outfit',sans-serif; font-size:11px;font-weight:500;letter-spacing:2.5px;text-transform:uppercase;
+  cursor:pointer;transition:all .3s ease;
+}
+.btn-gold::after {
+  content: ''; position: absolute; top: 0; left: -100%; width: 50%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  transform: skewX(-25deg); animation: sweepLight 4s cubic-bezier(0.19, 1, 0.22, 1) infinite;
+}
+@keyframes sweepLight { 0% { left: -100%; } 20%, 100% { left: 200%; } }
+.btn-gold:hover { background:rgba(196,163,90,.17);border-color:rgba(196,163,90,.5); box-shadow:0 0 28px rgba(196,163,90,.14); transform:translateY(-2px); }
+.btn-gold:active { transform:translateY(0) scale(0.98); }
+
+.btn-ghost {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px; width:100%;padding:14px;background:transparent;
+  border:1px solid var(--brd);border-radius:var(--rs); color:var(--dim);font-family:'Outfit',sans-serif;
+  font-size:11px;letter-spacing:2px;text-transform:uppercase; cursor:pointer;transition:all .25s;
+}
+.btn-ghost:hover { border-color:var(--brd2);color:var(--txt);background:var(--s2); }
+
+/* ══════════════════════════════════════════════
+   QUIZ SCREEN
+══════════════════════════════════════════════ */
+#s-quiz { flex-direction:column; }
+.quiz-inner { display:flex;flex-direction:column;align-items:center; width:100%;max-width:520px; }
+.glass-wrap { display:flex;flex-direction:column;align-items:center; margin-bottom:18px; }
+#wine-svg { width:54px;height:auto; filter:drop-shadow(0 0 10px rgba(196,163,90,.25)); }
+.glass-count { margin-top:7px;font-size:9px;letter-spacing:3px; color:var(--dim);text-transform:uppercase; }
+.q-card { width:100%;padding:36px 34px 30px; transform: translateZ(0); }
+.q-cat { font-size:9px;letter-spacing:3.5px;text-transform:uppercase; color:var(--gold);margin-bottom:14px;opacity:.7; }
+.q-text { font-family:'Playfair Display',serif; font-size:clamp(18px,3.8vw,25px);font-weight:400;line-height:1.5; margin-bottom:26px; }
+.q-opts { display:flex;flex-direction:column;gap:7px; }
+.opt-btn {
+  display:flex;align-items:flex-start;gap:11px; padding:12px 14px; background:rgba(255,255,255,.025); border:1px solid var(--brd);border-radius:10px;
+  color:var(--txt);font-family:'Outfit',sans-serif; font-size:13px;line-height:1.45;font-weight:300; text-align:left;cursor:pointer;
+  transition:background .2s,border-color .2s,transform .3s cubic-bezier(0.34, 1.56, 0.64, 1),opacity .25s;
+}
+.opt-btn:hover { background:var(--s2);border-color:var(--brd2);transform:translateX(6px); }
+.opt-btn.opt-selected { background:rgba(196,163,90,.15);border-color:rgba(196,163,90,.5);color:var(--gold); }
+.opt-btn.opt-dimmed { opacity:.28; transform: translateX(-4px); }
+.opt-letter {
+  width:23px;height:23px;flex-shrink:0; border:1px solid rgba(255,255,255,.12);border-radius:7px; display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-weight:500;color:var(--dim); transition:all .2s;margin-top:1px;
+}
+.opt-btn.opt-selected .opt-letter { background:rgba(196,163,90,.2);border-color:rgba(196,163,90,.5);color:var(--gold); }
+
+.q-card { transition:opacity 0.3s ease, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.q-exit { opacity:0; transform:translateX(-30px) scale(0.98); }
+.q-enter { opacity:0; transform:translateX(30px) scale(0.98); }
+
+/* ══════════════════════════════════════════════
+   RESULT SCREEN
+══════════════════════════════════════════════ */
+.res-wash { position:fixed;top:0;left:0;right:0;height:420px; z-index:0;pointer-events:none; transition:background 0.8s ease; }
+.res-scroll { width:100%;max-width:580px; margin:0 auto; padding:20px 16px 44px; position:relative;z-index:1; }
+.res-card { padding:44px 38px; transform: translateZ(0); }
+.res-eye { font-size:9px;letter-spacing:4px;text-transform:uppercase; color:var(--dim);margin-bottom:20px;text-align:center; }
+.res-colorname { font-family:'Playfair Display',serif; font-size:clamp(52px,13vw,76px);font-weight:700; text-align:center;line-height:1;margin-bottom:10px; animation:gpulse 3s ease-in-out infinite; }
+@keyframes gpulse { 0%,100% { filter:brightness(1) drop-shadow(0 0 12px currentColor); } 50% { filter:brightness(1.18) drop-shadow(0 0 36px currentColor) drop-shadow(0 0 60px currentColor); } }
+.res-tagline { font-family:'Playfair Display',serif; font-size:20px;font-style:italic; color:rgba(240,236,228,.75); text-align:center;margin-bottom:20px; }
+.res-drink-badge { display:flex;align-items:center;justify-content:center;gap:8px; background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1); border-radius:100px;padding:7px 20px; width:fit-content;margin:0 auto 28px; font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim); }
+.res-divider { width:44px;height:1px;margin:0 auto 22px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent); }
+.res-drinkname { font-family:'Playfair Display',serif; font-size:clamp(20px,4.5vw,30px);font-weight:400; text-align:center;margin-bottom:26px; }
+.res-desc { font-size:14px;line-height:1.88;color:var(--dim);margin-bottom:28px; }
+.res-desc p { margin-bottom:16px; } .res-desc p:last-child { margin-bottom:0; } .res-desc em { font-style:normal;color:rgba(240,236,228,.8); }
+.res-traits { display:flex;flex-wrap:wrap;gap:7px;margin-bottom:30px; }
+.trait-tag { padding:5px 13px;border-radius:100px; font-size:11px;letter-spacing:.5px; background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1); color:var(--dim); }
+.res-compat { display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:30px; }
+.compat-item { padding:16px;border-radius:14px; display:flex;gap:11px;align-items:flex-start; }
+.compat-match { background:rgba(45,154,95,.1);border:1px solid rgba(45,154,95,.25); } .compat-clash { background:rgba(212,82,74,.1);border:1px solid rgba(212,82,74,.25); }
+.compat-ico { font-size:17px;flex-shrink:0;margin-top:1px; } .compat-lbl { font-size:8.5px;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px; }
+.compat-match .compat-lbl { color:#3dba7c; } .compat-clash .compat-lbl { color:#e8645c; }
+.compat-name { font-size:12px;font-weight:500;margin-bottom:5px;line-height:1.4; } .compat-reason { font-size:11px;line-height:1.55;color:var(--dim); }
+.res-actions { display:flex;flex-direction:column;gap:9px; }
+
+/* ══════════════════════════════════════════════
+   POSTER OVERLAY
+══════════════════════════════════════════════ */
+.poster-ov { position:fixed;inset:0;z-index:200; background:rgba(0,0,0,.88); backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px); display:flex;align-items:center;justify-content:center; padding:16px; opacity:0;pointer-events:none;transition:opacity .4s; }
+.poster-ov.open { opacity:1;pointer-events:auto; }
+.poster-modal { position:relative;max-width:400px;width:100%; display:flex;flex-direction:column;align-items:center;gap:12px; max-height:90vh;overflow-y:auto; }
+.poster-close { position:absolute;top:-10px;right:-10px;z-index:2; width:30px;height:30px;border-radius:50%; background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15); color:var(--txt);font-size:12px;cursor:pointer; display:flex;align-items:center;justify-content:center; transition:background .2s; }
+.poster-close:hover { background:rgba(255,255,255,.2); }
+#poster-canvas { width:100%;height:auto;border-radius:14px;display:block; box-shadow:0 20px 60px rgba(0,0,0,.6); }
+.poster-hint { font-size:10px;color:var(--dim);letter-spacing:1.5px;text-align:center; }
+
+@media (max-height:680px) { .intro-card { padding:36px 32px; } #wine-svg { width:42px; } .glass-wrap { margin-bottom:12px; } .q-card { padding:24px 26px 20px; } .q-text { font-size:17px;margin-bottom:18px; } .opt-btn { padding:10px 12px;font-size:12px;gap:9px; } }
+@media (max-width:460px) { .intro-card { padding:38px 26px; } .res-card { padding:32px 22px; } .res-compat { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<canvas id="particles-canvas"></canvas>
+
+<div id="interactive-paint-blob"></div>
+
+<div class="watercolor-container" id="bg-container">
+  <div class="paint-blob blob-1"></div>
+  <div class="paint-blob blob-2"></div>
+  <div class="paint-blob blob-3"></div>
+  <div class="paint-blob blob-4"></div>
+  <div class="paint-blob blob-5"></div>
+</div>
+<div class="bg-texture-overlay"></div>
+
+<div id="app">
+  <section id="s-intro" class="screen active">
+    <div class="card intro-card parallax-card">
+      <div class="intro-visual stagger-1"><div class="intro-fluid"></div></div>
+      <div class="eyebrow stagger-2">Spirit &amp; Soul</div>
+      <h1 class="intro-title stagger-3">你的人格，<br>是哪一杯<em>酒</em>的<br>灵魂？</h1>
+      <p class="intro-sub stagger-4">10 道关于你内心世界与夜晚方式的问题，<br>揭示你藏在性格深处的那一杯——<br>以及它想对你说的话。</p>
+      
+      <div class="dots stagger-5">
+        <span class="dot" style="background:#d4524a;box-shadow:0 0 10px #d4524a80" onmouseenter="hoverOrb('rgba(212, 82, 74, 0.4)')" onmouseleave="resetOrb()"></span>
+        <span class="dot" style="background:#3a7bd5;box-shadow:0 0 10px #3a7bd580" onmouseenter="hoverOrb('rgba(58, 123, 213, 0.4)')" onmouseleave="resetOrb()"></span>
+        <span class="dot" style="background:#d4a017;box-shadow:0 0 10px #d4a01780" onmouseenter="hoverOrb('rgba(212, 160, 23, 0.4)')" onmouseleave="resetOrb()"></span>
+        <span class="dot" style="background:#2d9a5f;box-shadow:0 0 10px #2d9a5f80" onmouseenter="hoverOrb('rgba(45, 154, 95, 0.4)')" onmouseleave="resetOrb()"></span>
+        <span class="dot" style="background:#8b5cf6;box-shadow:0 0 10px #8b5cf680" onmouseenter="hoverOrb('rgba(139, 92, 246, 0.4)')" onmouseleave="resetOrb()"></span>
+      </div>
+
+      <button class="btn-gold stagger-6" onclick="startQuiz()">
+        开始探索
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M2 7h10M8 3l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <section id="s-quiz" class="screen">
+    <div class="quiz-inner">
+      <div class="glass-wrap">
+        <svg id="wine-svg" viewBox="0 0 60 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <clipPath id="bowl-clip"><path d="M 7 9 C 4 33 5 57 26 72 L 34 72 C 55 57 56 33 53 9 Z"/></clipPath>
+            <linearGradient id="liq-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5d070" stop-opacity="0.92"/><stop offset="100%" stop-color="#b06828" stop-opacity="1"/></linearGradient>
+            <linearGradient id="shine-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="rgba(255,255,255,0.18)"/><stop offset="35%" stop-color="rgba(255,255,255,0)"/><stop offset="100%" stop-color="rgba(255,255,255,0)"/></linearGradient>
+          </defs>
+          <rect id="liq-rect" x="-5" y="72" width="70" height="0" fill="url(#liq-grad)" clip-path="url(#bowl-clip)"/>
+          <rect id="liq-shine" x="-5" y="72" width="70" height="0" fill="url(#shine-grad)" clip-path="url(#bowl-clip)" opacity="0.6"/>
+          <path d="M 7 9 C 4 33 5 57 26 72" stroke="rgba(255,255,255,0.32)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          <path d="M 53 9 C 56 33 55 57 34 72" stroke="rgba(255,255,255,0.32)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+          <line x1="7" y1="9" x2="53" y2="9" stroke="rgba(255,255,255,0.32)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="30" y1="72" x2="30" y2="88" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round"/>
+          <path d="M 17 91 Q 30 87.5 43 91" stroke="rgba(255,255,255,0.28)" stroke-width="2" stroke-linecap="round" fill="none"/>
+          <path d="M 12 14 C 10 30 10 52 17 65" stroke="rgba(255,255,255,0.1)" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+        </svg>
+        <div class="glass-count" id="glass-count">0 / 10</div>
+      </div>
+      <div class="card q-card parallax-card" id="q-card">
+        <div class="q-cat" id="q-cat"></div>
+        <div class="q-text" id="q-text"></div>
+        <div class="q-opts" id="q-opts"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-result" class="screen">
+    <div class="res-wash" id="res-wash"></div>
+    <div class="res-scroll">
+      <div class="card res-card parallax-card">
+        <div class="res-eye" id="res-eye"></div>
+        <div class="res-colorname" id="res-colorname"></div>
+        <div class="res-tagline" id="res-tagline"></div>
+        <div class="res-drink-badge"><span id="res-icon"></span><span id="res-drinklabel"></span></div>
+        <div class="res-divider"></div>
+        <div class="res-drinkname" id="res-drinkname"></div>
+        <div class="res-desc" id="res-desc"></div>
+        <div class="res-traits" id="res-traits"></div>
+        <div class="res-compat" id="res-compat"></div>
+        <div class="res-actions">
+          <button class="btn-gold" onclick="openPoster()">✦ &nbsp;生成专属海报</button>
+          <button class="btn-ghost" onclick="restartQuiz()">↺ &nbsp;再测一次</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="poster-ov" id="poster-ov">
+  <div class="poster-modal">
+    <button class="poster-close" onclick="closePoster()">✕</button>
+    <canvas id="poster-canvas"></canvas>
+    <button class="btn-gold" onclick="downloadPoster()" style="margin-top:4px">⬇ &nbsp;保存图片</button>
+    <p class="poster-hint">移动端可长按图片保存到相册</p>
+  </div>
+</div>
+
+<script>
+/* ✨ 1. 优化后的 3D 悬浮视差与背景跟随联动 */
+let isTicking = false;
+document.addEventListener('mousemove', (e) => {
+  if (!isTicking) {
+    window.requestAnimationFrame(() => {
+      const x = (e.clientX / window.innerWidth - 0.5);
+      const y = (e.clientY / window.innerHeight - 0.5);
+      
+      const bg = document.getElementById('bg-container');
+      if (bg) bg.style.transform = `translate(${x * -30}px, ${y * -30}px)`;
+
+      const activeCard = document.querySelector('.screen.active .parallax-card');
+      if (activeCard) {
+        activeCard.style.transform = `perspective(1000px) rotateY(${x * 8}deg) rotateX(${y * -8}deg) translateZ(0)`;
+      }
+      isTicking = false;
+    });
+    isTicking = true;
+  }
+});
+
+document.addEventListener('mouseleave', () => {
+  const bg = document.getElementById('bg-container');
+  if (bg) bg.style.transform = `translate(0, 0)`;
+  const activeCard = document.querySelector('.screen.active .parallax-card');
+  if (activeCard) activeCard.style.transform = `perspective(1000px) rotateY(0deg) rotateX(0deg) translateZ(0)`;
+});
+
+/* ✨ 2. 微醺金粉粒子系统 */
+const canvas = document.getElementById('particles-canvas');
+const ctx = canvas.getContext('2d');
+let w, h, particles = [];
+
+function initParticles() {
+  w = canvas.width = window.innerWidth;
+  h = canvas.height = window.innerHeight;
+  particles = [];
+  for (let i = 0; i < 40; i++) {
+    particles.push({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 1.5 + 0.5,
+      dy: Math.random() * -0.5 - 0.2,
+      dx: Math.random() * 0.4 - 0.2,
+      alpha: Math.random() * 0.5 + 0.1
+    });
+  }
+}
+function drawParticles() {
+  ctx.clearRect(0, 0, w, h);
+  particles.forEach(p => {
+    p.y += p.dy; p.x += p.dx;
+    if (p.y < -10) { p.y = h + 10; p.x = Math.random() * w; }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(196, 163, 90, ${p.alpha})`; 
+    ctx.fill();
+  });
+  requestAnimationFrame(drawParticles);
+}
+window.addEventListener('resize', initParticles);
+initParticles();
+drawParticles();
+
+/* ✨ 3. Hover Orb 交互 */
+function hoverOrb(rgba) {
+  document.getElementById('interactive-paint-blob').style.background = `radial-gradient(circle, ${rgba} 0%, transparent 60%)`;
+}
+function resetOrb() {
+  document.getElementById('interactive-paint-blob').style.background = 'radial-gradient(circle, transparent 0%, transparent 60%)';
+}
+
+/* ══════════════════════════════════════════════
+   业务逻辑 (答题与结果)
+══════════════════════════════════════════════ */
+const Q = [
+  { cat:'夜晚偏好', q: '一个完美的周五夜晚，对你来说是……', opts:[ {t:'冲进最热闹的酒吧，成为今晚的主角',c:'R'}, {t:'在家布置一角，读书听黑胶喝一杯好酒',c:'B'}, {t:'说走就走，临时约人去刚发现的宝藏小店',c:'Y'}, {t:'去私密小聚，被老朋友包围的感觉最踏实',c:'G'}, {t:'独自去陌生地方，看人观察世界自得其乐',c:'P'} ] },
+  { cat:'社交方式', q: '在一个你不认识任何人的派对里，你通常会……', opts:[ {t:'自然而然成为聊天中心，主动认识每个人',c:'R'}, {t:'找安静角落，等待有趣的人主动靠近',c:'B'}, {t:'用一个有趣话题打破冰层，让所有人参与',c:'Y'}, {t:'找一个看起来最好聊的人主动搭话，慢慢打开局面',c:'G'}, {t:'观察整个空间的能量，有选择地和少数人深聊',c:'P'} ] },
+  { cat:'压力处理', q: '压力极大的时候，你最想……', opts:[ {t:'去运动或蹦迪，把能量全部燃烧掉',c:'R'}, {t:'找最亲近的人深聊一夜，把心里的话说出来',c:'B'}, {t:'出去走走换个环境，给自己买点喜欢的东西',c:'Y'}, {t:'回家做一顿饭，重新感受生活的秩序',c:'G'}, {t:'一个人待着整理思绪，写点什么或发呆',c:'P'} ] },
+  { cat:'直觉选择', q: '下面五款酒，光看名字，哪一个最让你想喝一口？', opts:[ {t:'烈焰之吻 · Kiss of Fire — 智利赤霞珠干红',c:'R'}, {t:'孤独年份 · Lonely Vintage — 苏格兰单桶威士忌',c:'B'}, {t:'失重热带 · Zero-G Tropics — 创意热带鸡尾酒',c:'Y'}, {t:'老友常来 · Welcome Home — 比利时修道院艾尔',c:'G'}, {t:'碎裂星辰 · Shattered Stars — 乔治亚琥珀橙酒',c:'P'} ] },
+  { cat:'决策风格', q: '朋友请你帮忙选一瓶酒作为礼物，你会……', opts:[ {t:'选最贵包装最华丽的，排面最重要',c:'R'}, {t:'认真研究产地年份，选真正有内涵的',c:'B'}, {t:'问清楚对方喜好，根据场合选最合适的',c:'G'}, {t:'找一瓶小众自然酒，让对方开个眼界',c:'Y'}, {t:'凭直觉选一瓶标签设计让你怦然心动的',c:'P'} ] },
+  { cat:'时间感', q: '深夜两点，你还在酒吧，这时候你在做什么？', opts:[ {t:'在舞池里，感觉自己可以跳到天亮',c:'R'}, {t:'和一个陌生人聊得停不下来，忘了时间',c:'P'}, {t:'想着明天要早起，舍不得但又想回家',c:'G'}, {t:'和老朋友讲陈年往事，这种感觉最踏实',c:'B'}, {t:'已经去了三家店，还在想下一家去哪',c:'Y'} ] },
+  { cat:'性格味道', q: '如果你的性格是一种味道，最接近……', opts:[ {t:'浓烈烟熏——有层次，让人回味，难以忘记',c:'B'}, {t:'辛辣芥末——直接，冲劲十足，无处藏身',c:'R'}, {t:'清新薄荷——透明冷静，带点轻微刺激',c:'P'}, {t:'香甜热带水果——开朗温暖，让人想靠近',c:'Y'}, {t:'醇厚焦糖——稳定可靠，充满安全感',c:'G'} ] },
+  { cat:'探险精神', q: '你会点一杯从没听说过的鸡尾酒吗？', opts:[ {t:'当然，不点陌生的有什么意思？',c:'Y'}, {t:'会，但我会先问调酒师它是什么感觉',c:'P'}, {t:'看情况，如果朋友也一起点就试试',c:'G'}, {t:'一般不会，我有几款最爱不想冒险',c:'B'}, {t:'会点，还要在社交媒体上晒出来',c:'R'} ] },
+  { cat:'亲密关系', q: '在亲密关系里，你更倾向于……', opts:[ {t:'主动出击，知道自己想要什么就去争取',c:'R'}, {t:'慢慢来，先建立深层信任再打开心扉',c:'B'}, {t:'一起不断尝试新事物，保持新鲜感',c:'Y'}, {t:'寻找平静稳定的陪伴，不需要太多戏剧感',c:'G'}, {t:'需要对方进入我内心，情感共鸣最重要',c:'P'} ] },
+  { cat:'人生哲学', q: '如果人生是一杯酒，你希望它是……', opts:[ {t:'烈性 Shot——简短，燃烧，不留遗憾',c:'R'}, {t:'陈年单一麦芽——时间酿造的深度与复杂',c:'B'}, {t:'创意特调——充满惊喜，每一口都不一样',c:'Y'}, {t:'简单精酿——不花哨，每一口都令人满足',c:'G'}, {t:'低酒精自然酒——细腻清醒，带着一点神秘',c:'P'} ] }
+];
+
+const R = {
+  R: { colorName:'烈焰红', tagline:'清醒的燃烧者', subtitle:'Negroni 型人格', colorHex:'#d4524a', engName:'Crimson Flame', bgGrad:['#3d0f0e','#1a0606'], drinkIcon:'🍸', drinkLabel:'烈性鸡尾酒', drinkName:'内格罗尼 · Negroni', desc:['表面上，你是那个最先开口、让整个房间节奏跟着你走的人。<em>内心却有一片极少人踏足的寂静之地</em>——你害怕的不是孤独，而是停下来。','你在朋友眼中是永远不需要被照顾的那个人，但<em>独处时，你比任何人都更渴望一种"被真正看见"的感觉</em>，只是你已经很久没有开口要求了。','就像内格罗尼——苦涩与甜蜜的比例精确到近乎残酷，你的热烈不是天性，而是<em>一种精心调配的生活方式</em>。'], traits:['热烈','主导力','感召力','戏剧感','真实'], match:{label:'苔原绿 · 精酿啤酒型',reason:'稳定的人能接住你所有的热烈，不被你的火焰灼伤'}, clash:{label:'晨昏紫 · 橙酒型',reason:'两个都需要被理解的灵魂，容易把彼此耗尽'} },
+  B: { colorName:'深渊蓝', tagline:'冰封的诗人', subtitle:'Single Malt 型人格', colorHex:'#4a8de8', engName:'Abyss Blue', bgGrad:['#0e1f3d','#060c18'], drinkIcon:'🥃', drinkLabel:'单一麦芽威士忌', drinkName:'格兰花格 · 18年陈', desc:['表面上，你冷静、克制、不轻易流露情绪；<em>内心却是一个极度敏感的人</em>，能感知到别人感知不到的细微变化——一个眼神，一段沉默，一首歌里的某个和弦。','你在朋友眼中是可靠的锚点、不动声色的智慧来源；但<em>独处时，你的脑子里住着一个永远停不下来的叙事者</em>，把每一件事都反复推演一遍。','就像一瓶陈年单一麦芽——外表是克制的琥珀色，<em>入口之后才发现里面藏着一整个完整的世界</em>。'], traits:['深沉','高敏感','品味','内敛','洞察力'], match:{label:'晨昏紫 · 橙酒型',reason:'两种复杂的灵魂，能真正读懂彼此的沉默'}, clash:{label:'烈日金 · 热带特调型',reason:'节奏太不同，久了会把彼此磨光'} },
+  Y: { colorName:'烈日金', tagline:'永动的叛逃者', subtitle:'Tropical Sour 型人格', colorHex:'#d4a017', engName:"Soleil d'Or", bgGrad:['#3d2800','#160e00'], drinkIcon:'🍹', drinkLabel:'热带酸味特调', drinkName:'芒果百香果 Sour', desc:['表面上，你是最好相处的人——阳光、随性、从不让人觉得难为情；<em>内心却比任何人都认真地思考过"这样活着，究竟意味着什么"</em>，只是你不习惯让别人看见这一面。','你在朋友眼中是那个永远"搞定了"的人；但<em>独处时，你会突然陷入某种难以言说的空旷感</em>——就像趴在窗边等一封没人寄出的信。','就像一杯热带特调——看起来轻盈无害，<em>实则酒精度数高得超出预期</em>，后劲十足，令人难忘。'], traits:['活力','好奇','开放','自发','感染力'], match:{label:'烈焰红 · Negroni型',reason:'两个热烈的人碰在一起，会点燃彼此最好的部分'}, clash:{label:'深渊蓝 · 威士忌型',reason:'频道和节奏很难真正对齐，容易产生误解'} },
+  G: { colorName:'苔原绿', tagline:'最危险的稳定', subtitle:'Craft Ale 型人格', colorHex:'#2d9a5f', engName:'Nordic Pine', bgGrad:['#0b2918','#040f09'], drinkIcon:'🍺', drinkLabel:'精酿修道院艾尔', drinkName:'比利时修道院 Ale', desc:['表面上，你是那个最稳、最靠谱、让所有人都想依赖的存在；<em>内心却藏着一片没有任何人进去过的秘密花园</em>——你给出了所有人安全感，却从没告诉任何人你在那片花园里种了什么。','你在朋友眼中是"永远都在"的那个人，但<em>独处时，你比任何人都需要一种只属于自己的空间</em>——安静的，没有任何人需要你的那种空间。','就像一杯精心酿造的精酿——没有多余的装饰，<em>但每一口都让你想把这个傍晚再延长一个小时</em>。'], traits:['踏实','包容','忠诚','温暖','秩序感'], match:{label:'深渊蓝 · 威士忌型',reason:'一个给安全感，一个给深度，完美的互相托底'}, clash:{label:'烈日金 · 热带特调型',reason:'你的稳定有时会让对方感到窒息'} },
+  P: { colorName:'晨昏紫', tagline:'有光的迷宫', subtitle:'Natural Wine 型人格', colorHex:'#9b6cf6', engName:'Dusk Violet', bgGrad:['#1e0f3d','#0a0618'], drinkIcon:'🍷', drinkLabel:'自然橙酒', drinkName:'乔治亚琥珀橙酒', desc:['表面上，你飘忽难以捉摸，好像永远在自己的频道上；<em>内心却有着强烈的渴望——想被"完全理解"</em>，只是你早就学会了不开口要求，因为你知道大多数人不知道怎么进来。','你在朋友眼中是那个"不知道在想什么但一定有意思"的人；但<em>独处时，你会给自己写很长的消息草稿，然后全部删掉</em>。','就像一瓶橙酒——不属于任何既定的分类，<em>它只是它自己：清醒而复杂，温柔而野生</em>，需要慢下来才能真正读懂。'], traits:['神秘','细腻','共情','艺术感','直觉'], match:{label:'深渊蓝 · 威士忌型',reason:'唯一能真正沉进你内心世界的存在'}, clash:{label:'烈焰红 · Negroni型',reason:'对方的强势会让你彻底关上那扇门'} }
+};
+
+let scores = {R:0,B:0,Y:0,G:0,P:0}, curQ = 0, busy = false, curResult = null;
+let glassAF = null, glassStart = null, glassFrom = 0, glassTo = 0;
+
+function goTo(fromId, toId) {
+  const from = document.getElementById(fromId);
+  const to = document.getElementById(toId);
+  from.querySelector('.parallax-card').style.transform = `perspective(1000px) rotateY(0deg) rotateX(0deg) translateZ(0)`;
+  from.classList.remove('active');
+  setTimeout(() => to.classList.add('active'), 200);
+}
+
+const BOWL_BOTTOM = 72, BOWL_H = 63;
+function easeOutBack(t) { const c1 = 1.30158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+
+function setGlass(answered, total) {
+  const targetH = (answered / total) * BOWL_H;
+  const rect = document.getElementById('liq-rect'), shine = document.getElementById('liq-shine');
+  glassFrom = parseFloat(rect.getAttribute('height') || 0); glassTo = targetH; glassStart = null;
+  if (glassAF) cancelAnimationFrame(glassAF);
+  function step(ts) {
+    if (!glassStart) glassStart = ts;
+    const t = Math.min((ts - glassStart) / 900, 1), h = glassFrom + (glassTo - glassFrom) * easeOutBack(t);
+    rect.setAttribute('y', BOWL_BOTTOM - Math.max(0, h)); rect.setAttribute('height', Math.max(0, h) + 1);
+    shine.setAttribute('y', BOWL_BOTTOM - Math.max(0, h)); shine.setAttribute('height', Math.min(Math.max(0, h), 8));
+    if (t < 1) glassAF = requestAnimationFrame(step);
+  }
+  glassAF = requestAnimationFrame(step);
+  document.getElementById('glass-count').textContent = `${answered} / ${total}`;
+}
+
+function startQuiz() { scores = {R:0,B:0,Y:0,G:0,P:0}; curQ = 0; busy = false; renderQ(0, false); goTo('s-intro','s-quiz'); }
+
+const LETTERS = ['A','B','C','D','E'];
+function renderQ(idx, animate) {
+  const card = document.getElementById('q-card'), q = Q[idx];
+  function paint() {
+    document.getElementById('q-cat').textContent = q.cat; document.getElementById('q-text').textContent = q.q;
+    const opts = document.getElementById('q-opts'); opts.innerHTML = '';
+    q.opts.forEach((o, i) => {
+      const btn = document.createElement('button'); btn.className = 'opt-btn';
+      btn.innerHTML = `<span class="opt-letter">${LETTERS[i]}</span><span>${o.t}</span>`;
+      btn.onclick = () => pick(o.c, btn, opts); opts.appendChild(btn);
+    });
+    setGlass(idx, Q.length);
+    if (animate) {
+      card.classList.add('q-enter'); card.style.transition = 'none';
+      requestAnimationFrame(() => requestAnimationFrame(() => { card.style.transition = ''; card.classList.remove('q-enter'); }));
+    }
+  }
+  if (animate) { card.classList.add('q-exit'); setTimeout(() => { card.classList.remove('q-exit'); paint(); }, 280); } else paint();
+}
+
+function pick(color, btn, opts) {
+  if (busy) return; busy = true;
+  opts.querySelectorAll('.opt-btn').forEach(b => { b.onclick = null; if (b !== btn) b.classList.add('opt-dimmed'); });
+  btn.classList.add('opt-selected'); scores[color]++; curQ++;
+  setTimeout(() => {
+    if (curQ < Q.length) { renderQ(curQ, true); setTimeout(() => { busy = false; }, 580); } 
+    else { setGlass(Q.length, Q.length); setTimeout(() => { showResult(); busy = false; }, 700); }
+  }, 440);
+}
+
+function showResult() {
+  const winner = Object.entries(scores).sort((a,b)=>b[1]-a[1])[0][0], r = R[winner]; curResult = r;
+  document.getElementById('res-wash').style.background = `radial-gradient(ellipse 90% 55% at 50% 0%, ${r.colorHex}44 0%, transparent 72%)`;
+  document.getElementById('res-eye').textContent = r.subtitle;
+  const cn = document.getElementById('res-colorname'); cn.textContent = r.colorName; cn.style.color = r.colorHex; cn.style.textShadow = `0 0 40px ${r.colorHex}70, 0 0 80px ${r.colorHex}30`;
+  document.getElementById('res-tagline').textContent = r.tagline; document.getElementById('res-icon').textContent = r.drinkIcon; document.getElementById('res-drinklabel').textContent = r.drinkLabel;
+  document.getElementById('res-drinkname').textContent = r.drinkName; document.getElementById('res-desc').innerHTML = r.desc.map(p=>`<p>${p}</p>`).join('');
+  document.getElementById('res-traits').innerHTML = r.traits.map(t=>`<span class="trait-tag">${t}</span>`).join('');
+  document.getElementById('res-compat').innerHTML = `<div class="compat-item compat-match"><span class="compat-ico">🤝</span><div><div class="compat-lbl">绝配酒搭子</div><div class="compat-name">${r.match.label}</div><div class="compat-reason">${r.match.reason}</div></div></div><div class="compat-item compat-clash"><span class="compat-ico">⚡</span><div><div class="compat-lbl">最好远离</div><div class="compat-name">${r.clash.label}</div><div class="compat-reason">${r.clash.reason}</div></div></div>`;
+  goTo('s-quiz','s-result'); setTimeout(() => document.getElementById('s-result').scrollTop = 0, 100);
+}
+
+function restartQuiz() { goTo('s-result','s-intro'); }
+
+/* POSTER */
+function openPoster() { drawPoster(curResult); document.getElementById('poster-ov').classList.add('open'); }
+function closePoster() { document.getElementById('poster-ov').classList.remove('open'); }
+function downloadPoster() { const a = document.createElement('a'); a.download = `${curResult.tagline}-人格测试.png`; a.href = document.getElementById('poster-canvas').toDataURL('image/png'); a.click(); }
+
+async function drawPoster(r) {
+  await document.fonts.ready; await new Promise(res => setTimeout(res, 120));
+  const cvs = document.getElementById('poster-canvas'), ctx = cvs.getContext('2d');
+  const W = 390, H = 700, SCALE = Math.min(Math.ceil((window.devicePixelRatio || 1) * 2), 4);
+  cvs.width = W * SCALE; cvs.height = H * SCALE; cvs.style.width = W + 'px'; cvs.style.height = H + 'px'; ctx.scale(SCALE, SCALE);
+  function reset() { ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; ctx.globalAlpha = 1; }
+  
+  ctx.clearRect(0, 0, W, H);
+  const bgGrd = ctx.createLinearGradient(0, 0, 0, H); bgGrd.addColorStop(0, r.bgGrad[0]); bgGrd.addColorStop(0.7, r.bgGrad[1]); bgGrd.addColorStop(1, '#03030a'); ctx.fillStyle = bgGrd; ctx.fillRect(0, 0, W, H);
+  const glowA = ctx.createRadialGradient(W/2, 60, 0, W/2, 60, 280); glowA.addColorStop(0, r.colorHex + '66'); glowA.addColorStop(0.45, r.colorHex + '22'); glowA.addColorStop(1, 'transparent'); ctx.fillStyle = glowA; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.025)'; ctx.lineWidth = 0.5; for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); } for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  reset(); ctx.strokeStyle = 'rgba(255,255,255,0.07)'; ctx.lineWidth = 1; rrStroke(ctx, 14, 14, W - 28, H - 28, 18); ctx.stroke();
+  const ca = r.colorHex + '90'; corner(ctx, 22, 22, 22, ca, 0, 0); corner(ctx, W - 22, 22, 22, ca, 1, 0); corner(ctx, 22, H - 22, 22, ca, 0, 1); corner(ctx, W - 22, H - 22, 22, ca, 1, 1);
+  reset(); ctx.font = "300 10px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.textAlign = 'center'; ctx.fillText('SPIRIT & SOUL · 人格颜色测试', W / 2, 44); ctx.beginPath(); ctx.moveTo(60, 56); ctx.lineTo(W - 60, 56); ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 0.6; ctx.stroke();
+  reset(); ctx.font = '48px serif'; ctx.fillStyle = 'white'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(r.drinkIcon, W / 2, 102);
+  reset(); ctx.font = "700 60px 'Playfair Display',serif"; ctx.fillStyle = r.colorHex; ctx.textAlign = 'center'; ctx.shadowColor = r.colorHex; ctx.shadowBlur = 32; ctx.fillText(r.colorName, W / 2, 188); reset();
+  ctx.font = "italic 400 21px 'Playfair Display',serif"; ctx.fillStyle = 'rgba(255,255,255,0.86)'; ctx.textAlign = 'center'; ctx.fillText(r.tagline, W / 2, 222);
+  reset(); ctx.font = "400 12px 'Outfit',sans-serif"; const pillTxt = r.subtitle; const pw = ctx.measureText(pillTxt).width + 34; const px = (W - pw) / 2; const py = 238; const ph = 26; rrFill(ctx, px, py, pw, ph, 13, r.colorHex + '28'); ctx.strokeStyle = r.colorHex + '60'; ctx.lineWidth = 0.8; rrStroke(ctx, px, py, pw, ph, 13); ctx.stroke(); ctx.fillStyle = r.colorHex; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pillTxt, W / 2, py + ph / 2);
+  reset(); const dg = ctx.createLinearGradient(W/2 - 40, 0, W/2 + 40, 0); dg.addColorStop(0, 'transparent'); dg.addColorStop(0.5, r.colorHex + '80'); dg.addColorStop(1, 'transparent'); ctx.beginPath(); ctx.moveTo(W/2 - 40, 278); ctx.lineTo(W/2 + 40, 278); ctx.strokeStyle = dg; ctx.lineWidth = 1; ctx.stroke();
+  reset(); ctx.font = "italic 400 17px 'Playfair Display',serif"; ctx.fillStyle = 'rgba(255,255,255,0.65)'; ctx.textAlign = 'center'; ctx.fillText(r.drinkName, W / 2, 306);
+  reset(); ctx.font = "300 13px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.48)'; ctx.textAlign = 'left'; const plainDesc = r.desc[0].replace(/<\/?em>/g, ''); const descBottom = wrapText(ctx, plainDesc, 38, 332, W - 76, 20);
+  reset(); ctx.font = "400 11px 'Outfit',sans-serif"; const traitY = Math.max(descBottom + 16, 420); const tws = r.traits.map(t => ctx.measureText(t).width + 20); const totalTW = tws.reduce((a, b) => a + b, 0) + 8 * (r.traits.length - 1); let tx = (W - totalTW) / 2; r.traits.forEach((t, i) => { rrFill(ctx, tx, traitY - 13, tws[i], 22, 11, 'rgba(255,255,255,0.06)'); ctx.strokeStyle = 'rgba(255,255,255,0.11)'; ctx.lineWidth = 0.7; rrStroke(ctx, tx, traitY - 13, tws[i], 22, 11); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(t, tx + 10, traitY); tx += tws[i] + 8; });
+  reset(); const boxY = Math.max(traitY + 22, 454); const boxW = (W - 56 - 11) / 2; const boxH = 110; rrFill(ctx, 28, boxY, boxW, boxH, 12, 'rgba(45,154,95,0.12)'); ctx.strokeStyle = 'rgba(45,154,95,0.28)'; ctx.lineWidth = 0.8; rrStroke(ctx, 28, boxY, boxW, boxH, 12); ctx.stroke(); ctx.font = '14px serif'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'white'; ctx.textAlign = 'left'; ctx.fillText('🤝', 40, boxY + 26); ctx.font = "500 9px 'Outfit',sans-serif"; ctx.fillStyle = '#2d9a5f'; ctx.fillText('绝配搭子', 62, boxY + 24);
+  reset(); const ml = r.match.label.split(' · '); ctx.font = "500 12px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'left'; ctx.fillText(ml[0], 38, boxY + 46); if (ml[1]) { ctx.font = "300 10px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillText('· ' + ml[1], 38, boxY + 61); } ctx.font = "300 10px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.38)'; wrapText(ctx, r.match.reason, 38, boxY + 78, boxW - 22, 15);
+  reset(); const bx = 28 + boxW + 11; rrFill(ctx, bx, boxY, boxW, boxH, 12, 'rgba(212,82,74,0.1)'); ctx.strokeStyle = 'rgba(212,82,74,0.26)'; ctx.lineWidth = 0.8; rrStroke(ctx, bx, boxY, boxW, boxH, 12); ctx.stroke(); ctx.font = '14px serif'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = 'white'; ctx.textAlign = 'left'; ctx.fillText('⚡', bx + 12, boxY + 26); ctx.font = "500 9px 'Outfit',sans-serif"; ctx.fillStyle = '#d4524a'; ctx.fillText('最好远离', bx + 34, boxY + 24);
+  reset(); const cl = r.clash.label.split(' · '); ctx.font = "500 12px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'left'; ctx.fillText(cl[0], bx + 10, boxY + 46); if (cl[1]) { ctx.font = "300 10px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.30)'; ctx.fillText('· ' + cl[1], bx + 10, boxY + 61); } ctx.font = "300 10px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.38)'; wrapText(ctx, r.clash.reason, bx + 10, boxY + 78, boxW - 22, 15);
+  reset(); ctx.beginPath(); ctx.moveTo(60, H - 50); ctx.lineTo(W - 60, H - 50); ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 0.6; ctx.stroke(); ctx.font = "300 10px 'Outfit',sans-serif"; ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.textAlign = 'center'; ctx.fillText('spiritandsoul.quiz', W / 2, H - 28);
+}
+function rrPath(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.arcTo(x+w,y,x+w,y+r,r); ctx.lineTo(x+w,y+h-r); ctx.arcTo(x+w,y+h,x+w-r,y+h,r); ctx.lineTo(x+r,y+h); ctx.arcTo(x,y+h,x,y+h-r,r); ctx.lineTo(x,y+r); ctx.arcTo(x,y,x+r,y,r); ctx.closePath(); }
+function rrFill(ctx,x,y,w,h,r,fill){ rrPath(ctx,x,y,w,h,r); ctx.fillStyle=fill; ctx.fill(); }
+function rrStroke(ctx,x,y,w,h,r) { rrPath(ctx,x,y,w,h,r); }
+function corner(ctx,x,y,size,color,fx,fy){ const dx=fx?-1:1, dy=fy?-1:1; ctx.beginPath(); ctx.moveTo(x+dx*size,y); ctx.lineTo(x,y); ctx.lineTo(x,y+dy*size); ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke(); }
+function wrapText(ctx, text, x, y, maxW, lh) { let line = ''; for (const ch of text) { const test = line + ch; if (ctx.measureText(test).width > maxW && line !== '') { ctx.fillText(line, x, y); y += lh; line = ch; } else { line = test; } } if (line) { ctx.fillText(line, x, y); y += lh; } return y; }
+</script>
+</body>
+</html>
